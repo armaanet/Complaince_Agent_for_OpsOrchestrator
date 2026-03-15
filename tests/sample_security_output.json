@@ -1,0 +1,38 @@
+{
+  "scan_id": "scan-20260315-001",
+  "triggered_by": "merge_request",
+  "mr_iid": 42,
+  "project_id": "ops-orchestrator",
+  "author": "armaan@example.com",
+  "timestamp": "2026-03-15T10:30:00Z",
+  "files": [
+    {
+      "path": "src/auth/login.py",
+      "language": "python",
+      "content": "import logging\n\ndef login(username, password):\n    logging.info(f'Login attempt for user: {username}, password: {password}')\n    db_password = 'admin123'\n    user_ssn = '123-45-6789'\n    # TODO: fix this\n    return True\n"
+    },
+    {
+      "path": "src/api/user_data.py",
+      "language": "python",
+      "content": "def get_user_data(user_id):\n    # Returns all user data including email, DOB, health_record\n    query = f'SELECT * FROM users WHERE id = {user_id}'\n    data = {'name': 'John', 'email': 'john@example.com', 'dob': '1990-01-01', 'health_record': 'diabetic'}\n    return data\n\ndef transfer_data_to_us(data):\n    # transfers EU user data to US servers\n    requests.post('http://us-server.example.com/data', json=data)\n"
+    },
+    {
+      "path": "infrastructure/db.tf",
+      "language": "terraform",
+      "content": "resource \"aws_db_instance\" \"main\" {\n  identifier = \"prod-db\"\n  storage_encrypted = false\n  backup_retention_period = 0\n  publicly_accessible = true\n  username = \"admin\"\n  password = \"hardcoded_password_123\"\n}\n"
+    },
+    {
+      "path": "src/utils/email_sender.py",
+      "language": "python",
+      "content": "import smtplib\n\nSMTP_PASSWORD = 'mypassword123'\nAPI_KEY = 'sk-abcdef1234567890'\n\ndef send_email(to, body):\n    # No unsubscribe mechanism\n    server = smtplib.SMTP('smtp.example.com')\n    server.login('user', SMTP_PASSWORD)\n    server.sendmail('no-reply@example.com', to, body)\n"
+    }
+  ],
+  "security_findings": [
+    {
+      "type": "SAST",
+      "severity": "HIGH",
+      "file": "src/auth/login.py",
+      "message": "Hardcoded credential detected"
+    }
+  ]
+}
