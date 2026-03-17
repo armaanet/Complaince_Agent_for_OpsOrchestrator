@@ -31,6 +31,25 @@ async def health():
     return {"status": "ok", "service": "compliance-agent"}
 
 
+@app.get("/config/strict-mode")
+async def get_strict_mode():
+    """Returns the current state of Strict Compliance Mode."""
+    import redis.asyncio as aioredis
+    r = aioredis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
+    val = await r.get("config:strict_mode")
+    return {"strict_mode": val == "true"}
+
+
+@app.post("/config/strict-mode")
+async def set_strict_mode(payload: dict):
+    """Sets the state of Strict Compliance Mode."""
+    import redis.asyncio as aioredis
+    r = aioredis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
+    is_strict = payload.get("strict_mode", False)
+    await r.set("config:strict_mode", "true" if is_strict else "false")
+    return {"status": "updated", "strict_mode": is_strict}
+
+
 @app.get("/audit/{mr_iid}")
 async def get_audit(mr_iid: int):
     """Returns full audit trail for a given MR — consumed by Vue.js frontend."""

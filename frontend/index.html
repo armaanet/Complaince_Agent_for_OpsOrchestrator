@@ -13,6 +13,16 @@
     .search { display: flex; gap: 8px; margin-bottom: 24px; }
     .search input { flex: 1; padding: 10px 14px; background: #1e1e1e; border: 1px solid #333; border-radius: 6px; color: #e0e0e0; font-size: 14px; }
     .search button { padding: 10px 20px; background: #f9a825; color: #000; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    
+    .toggle-container { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: bold; }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: .4s; border-radius: 24px; }
+    .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+    input:checked + .slider { background-color: #ef5350; }
+    input:checked + .slider:before { transform: translateX(20px); }
+    .strict-alert { color: #ef5350; font-size: 12px; margin-left: 8px; }
+
     .violation { background: #1e1e1e; border: 1px solid #333; border-left: 4px solid; border-radius: 6px; padding: 16px; margin-bottom: 12px; }
     .violation.critical { border-left-color: #ef5350; }
     .violation.high     { border-left-color: #ff9800; }
@@ -33,6 +43,14 @@
   <div class="header">
     <span style="font-size:22px">🛡️</span>
     <h1>Compliance Agent — Developer Panel</h1>
+    <div class="toggle-container">
+      <span title="Makes the agent handle your project very carefully, run specific tests, and take extra efforts to make the code compliant.">Strict Compliance Mode</span>
+      <label class="switch">
+        <input type="checkbox" v-model="strictMode" @change="toggleStrictMode">
+        <span class="slider"></span>
+      </label>
+      <span v-if="strictMode" class="strict-alert">⚠ SAFETY BARRIER ACTIVE</span>
+    </div>
   </div>
   <div class="container">
     <div class="search">
@@ -63,9 +81,29 @@
 const { createApp } = Vue;
 createApp({
   data() {
-    return { mrId: '', entries: [], loading: false, searched: false };
+    return { mrId: '', entries: [], loading: false, searched: false, strictMode: false };
+  },
+  async mounted() {
+    try {
+      const res = await fetch('http://localhost:8000/config/strict-mode');
+      const data = await res.json();
+      this.strictMode = data.strict_mode;
+    } catch (e) {
+      console.error("Failed to load strict mode state", e);
+    }
   },
   methods: {
+    async toggleStrictMode() {
+      try {
+        await fetch('http://localhost:8000/config/strict-mode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ strict_mode: this.strictMode })
+        });
+      } catch (e) {
+        console.error("Failed to save strict mode", e);
+      }
+    },
     async fetchAudit() {
       if (!this.mrId) return;
       this.loading = true;

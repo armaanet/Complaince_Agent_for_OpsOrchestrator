@@ -35,8 +35,8 @@ FIX_TOOL = {
 }
 
 
-def _build_prompt(violation: Violation, diff_context: str = "") -> str:
-    return f"""You are a senior security and compliance engineer performing an automated code review.
+def _build_prompt(violation: Violation, diff_context: str = "", strict_mode: bool = False) -> str:
+    prompt = f"""You are a senior security and compliance engineer performing an automated code review.
 
 A compliance violation has been detected in a GitLab merge request:
 
@@ -62,8 +62,16 @@ CRITICAL RULES FOR THE DIFF:
 - If removing PII, replace with a placeholder comment explaining what should be there instead
 - The diff must be syntactically valid for the file type"""
 
+    if strict_mode:
+        prompt += "\n\n*** STRICT COMPLIANCE MODE IS ACTIVE ***\n"
+        prompt += "- You are acting as an absolute safety barrier. There is ZERO tolerance for any violations.\n"
+        prompt += "- You MUST apply the most restrictive and defensive fix possible.\n"
+        prompt += "- Ensure 100% safety margins. If there's any ambiguity, remove or quarantine the offending code."
 
-async def generate_fixes(project, mr, violations: list[Violation]) -> list[Fix]:
+    return prompt
+
+
+async def generate_fixes(project, mr, violations: list[Violation], strict_mode: bool = False) -> list[Fix]:
     """
     For each violation, calls Claude Sonnet with the propose_fix tool.
     Posts the result as a structured comment on the GitLab MR.
@@ -83,7 +91,7 @@ async def generate_fixes(project, mr, violations: list[Violation]) -> list[Fix]:
                 max_tokens=1500,
                 tools=[FIX_TOOL],
                 tool_choice={"type": "tool", "name": "propose_fix"},
-                messages=[{"role": "user", "content": _build_prompt(violation)}]
+                messages=[{"role": "user", "content": _build_prompt(violation, strict_mode=strict_mode)}]
             )
 
             # Extract the tool call result — guaranteed by tool_choice: force

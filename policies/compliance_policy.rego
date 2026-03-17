@@ -29,3 +29,10 @@ deny[msg] {
     not input.has_security_file
     msg := "MRs labelled 'security' must include an updated SECURITY.md file"
 }
+
+# Rule 5 — Strict Mode Test Coverage
+deny[msg] {
+    input.strict_mode == true
+    input.test_coverage < 95
+    msg := sprintf("STRICT MODE ENFORCED: Test coverage is %v%%. Minimum required in strict mode is 95%%.", [input.test_coverage])
+}

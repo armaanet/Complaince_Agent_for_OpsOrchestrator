@@ -5,7 +5,7 @@ from app.models.schemas import Violation
 OPA_URL = os.getenv("OPA_URL", "http://localhost:8181")
 
 
-async def check_policy(mr) -> list[Violation]:
+async def check_policy(mr, strict_mode: bool = False) -> list[Violation]:
     """
     Sends MR metadata to OPA and evaluates against compliance-policy.rego.
     Returns a list of policy violations (denials from OPA).
@@ -21,6 +21,7 @@ async def check_policy(mr) -> list[Violation]:
             "source_branch": mr_attrs.get("source_branch", ""),
             "has_security_file": False,  # extend: check if SECURITY.md exists in repo
             "labels": mr_attrs.get("labels", []),
+            "strict_mode": strict_mode,
         }
     }
 

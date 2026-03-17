@@ -33,7 +33,7 @@ def _shannon_entropy(s: str) -> float:
     return -sum((count / length) * math.log2(count / length) for count in freq.values())
 
 
-async def scan_secrets(diffs: list) -> list[Violation]:
+async def scan_secrets(diffs: list, strict_mode: bool = False) -> list[Violation]:
     violations = []
 
     for diff_obj in diffs:
@@ -59,8 +59,9 @@ async def scan_secrets(diffs: list) -> list[Violation]:
 
             # Entropy-based detection for unknown secrets
             tokens = re.findall(r"[A-Za-z0-9+/=]{%d,}" % MIN_TOKEN_LENGTH, clean_line)
+            current_threshold = 4.0 if strict_mode else ENTROPY_THRESHOLD
             for token in tokens:
-                if _shannon_entropy(token) > ENTROPY_THRESHOLD:
+                if _shannon_entropy(token) > current_threshold:
                     # Skip common false positives (base64 image data, long URLs)
                     if "http" not in clean_line and "data:" not in clean_line:
                         violations.append(Violation(

@@ -5,6 +5,7 @@ from app.scanners.license_scanner import scan_licenses
 from app.scanners.secret_scanner import scan_secrets
 from app.scanners.pii_scanner import scan_pii
 from app.scanners.policy_engine import check_policy
+from app.scanners.sast_scanner import scan_sast
 from app.intelligence.fix_generator import generate_fixes
 from app.data.audit import write_audit_log
 
@@ -40,8 +41,26 @@ async def process_job(payload: dict):
             for d in diffs
         ]
 
+        import redis.asyncio as aioredis
+        r = aioredis.from_url(os.getenv("REDIS_URL"), decode_responses=True)
+        strict_mode_val = await r.get("config:strict_mode")
+        strict_mode = strict_mode_val == "true"
+
         # Run all 4 scanners simultaneously — this is the parallel execution core
         # asyncio.gather starts all coroutines at once and waits for all to complete
+        tasks = [
+            scan_licenses(project, mr),
+            scan_secrets(diff_list, strict_mode=strict_mode),
+            scan_pii(diff_list, strict_mode=strict_mode),
+            check_policy(mr, strict_mode=strict_mode)
+        ]
+        scanner_names = ["license", "secrets", "pii", "policy"]
+
+        if strict_mode:
+            tasks.append(scan_sast(project, mr))
+            scanner_names.append("sast")
+
+        scan_results = await asyncio.gather(*tasks, return_exceptions=True)
         scan_results = await asyncio.gather(
             scan_licenses(project, mr),
             scan_secrets(diff_list),
@@ -52,7 +71,6 @@ async def process_job(payload: dict):
 
         # Flatten results, skip any scanner that raised an exception
         violations = []
-        scanner_names = ["license", "secrets", "pii", "policy"]
         for name, result in zip(scanner_names, scan_results):
             if isinstance(result, Exception):
                 print(f"[Orchestrator] Scanner '{name}' failed: {result}")
@@ -83,7 +101,7 @@ async def process_job(payload: dict):
             mr.notes.create({
                 "body": f"🔴 **Compliance Agent** — {len(violations)} compliance violation(s) detected. Generating fixes..."
             })
-            await generate_fixes(project, mr, violations)
+            await generate_fixes(project, mr, violations, strict_mode=strict_mode)
 
     except Exception as e:
         await write_audit_log(mr_iid, "ORCHESTRATOR_ERROR", {"error": str(e)})

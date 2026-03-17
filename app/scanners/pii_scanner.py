@@ -23,7 +23,7 @@ PII_ENTITIES = [
 CONFIDENCE_THRESHOLD = 0.7
 
 
-async def scan_pii(diffs: list) -> list[Violation]:
+async def scan_pii(diffs: list, strict_mode: bool = False) -> list[Violation]:
     violations = []
     analyzer = _get_analyzer()
 
@@ -49,7 +49,8 @@ async def scan_pii(diffs: list) -> list[Violation]:
             )
 
             for result in results:
-                if result.score >= CONFIDENCE_THRESHOLD:
+                current_threshold = 0.5 if strict_mode else CONFIDENCE_THRESHOLD
+                if result.score >= current_threshold:
                     violations.append(Violation(
                         type="pii_exposure",
                         severity="high",
