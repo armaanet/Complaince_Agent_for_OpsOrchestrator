@@ -1,0 +1,59 @@
+version: '3.9'
+
+services:
+  api:
+    build: .
+    container_name: compliance-agent-api
+    ports:
+      - "8000:8000"
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      opa:
+        condition: service_started
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - .:/app   # hot reload in development
+
+  redis:
+    image: redis:7-alpine
+    container_name: compliance-agent-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: compliance-agent-postgres
+    environment:
+      POSTGRES_DB: compliance_agent
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d compliance_agent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  opa:
+    image: openpolicyagent/opa:latest
+    container_name: compliance-agent-opa
+    ports:
+      - "8181:8181"
+    command: run --server --addr :8181 /policies
+    volumes:
+      - ./policies:/policies
+
+volumes:
+  pgdata:

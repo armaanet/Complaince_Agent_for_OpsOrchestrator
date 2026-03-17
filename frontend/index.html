@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Compliance Agent — Developer Panel</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f0f0f; color: #e0e0e0; }
+    .header { background: #1a1a1a; border-bottom: 2px solid #f9a825; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+    .header h1 { font-size: 18px; color: #f9a825; }
+    .container { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    .search { display: flex; gap: 8px; margin-bottom: 24px; }
+    .search input { flex: 1; padding: 10px 14px; background: #1e1e1e; border: 1px solid #333; border-radius: 6px; color: #e0e0e0; font-size: 14px; }
+    .search button { padding: 10px 20px; background: #f9a825; color: #000; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .violation { background: #1e1e1e; border: 1px solid #333; border-left: 4px solid; border-radius: 6px; padding: 16px; margin-bottom: 12px; }
+    .violation.critical { border-left-color: #ef5350; }
+    .violation.high     { border-left-color: #ff9800; }
+    .violation.medium   { border-left-color: #ffee58; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+    .badge.critical { background: #ef5350; color: #fff; }
+    .badge.high     { background: #ff9800; color: #000; }
+    .badge.medium   { background: #ffee58; color: #000; }
+    .timeline-item { padding: 10px 0; border-left: 2px solid #f9a825; padding-left: 16px; margin-left: 8px; position: relative; margin-bottom: 4px; }
+    .timeline-item::before { content: ''; position: absolute; left: -5px; top: 14px; width: 8px; height: 8px; background: #f9a825; border-radius: 50%; }
+    .ts { font-size: 11px; color: #888; }
+    .action { font-size: 13px; font-weight: 600; color: #f9a825; }
+    .empty { text-align: center; padding: 48px; color: #555; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <span style="font-size:22px">🛡️</span>
+    <h1>Compliance Agent — Developer Panel</h1>
+  </div>
+  <div class="container">
+    <div class="search">
+      <input v-model="mrId" placeholder="Enter MR IID (e.g. 42)" @keyup.enter="fetchAudit" type="number" />
+      <button @click="fetchAudit">Load Audit Trail</button>
+    </div>
+
+    <div v-if="loading" class="empty">Loading...</div>
+
+    <div v-if="entries.length">
+      <h3 style="color:#f9a825; margin-bottom:16px;">Audit Trail — MR !{{ mrId }}</h3>
+      <div class="timeline-item" v-for="entry in entries" :key="entry.id">
+        <div class="ts">{{ formatTime(entry.timestamp) }}</div>
+        <div class="action">{{ entry.action }}</div>
+        <div style="font-size:12px; color:#aaa; margin-top:4px;">
+          {{ entry.actor }} — {{ summarise(entry.payload) }}
+        </div>
+      </div>
+    </div>
+
+    <div v-if="!loading && !entries.length && searched" class="empty">
+      No audit entries found for MR !{{ mrId }}
+    </div>
+  </div>
+</div>
+
+<script>
+const { createApp } = Vue;
+createApp({
+  data() {
+    return { mrId: '', entries: [], loading: false, searched: false };
+  },
+  methods: {
+    async fetchAudit() {
+      if (!this.mrId) return;
+      this.loading = true;
+      this.searched = true;
+      try {
+        const res = await fetch(`http://localhost:8000/audit/${this.mrId}`);
+        this.entries = await res.json();
+      } catch (e) {
+        this.entries = [];
+      }
+      this.loading = false;
+    },
+    formatTime(ts) {
+      return new Date(ts).toLocaleString();
+    },
+    summarise(payload) {
+      if (!payload) return '';
+      const keys = Object.keys(payload).slice(0, 3);
+      return keys.map(k => `${k}: ${JSON.stringify(payload[k])}`).join(' · ');
+    }
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
