@@ -1,15 +1,14 @@
-import anthropic
+import litellm
 import os
+import json
 from app.models.schemas import Violation, Fix
 from app.data.audit import write_audit_log
 
-client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
-
-# Tool definition — Claude MUST call this tool. It never returns free text.
+# Tool definition — Generic LLM tool schema.
 FIX_TOOL = {
     "name": "propose_fix",
     "description": "Propose a precise, minimal code fix for a compliance violation detected in a GitLab MR",
-    "input_schema": {
+    "parameters": {
         "type": "object",
         "properties": {
             "diff": {
@@ -86,19 +85,20 @@ async def generate_fixes(project, mr, violations: list[Violation], strict_mode: 
 
     for i, violation in enumerate(violations):
         try:
-            response = client.messages.create(
-                model="claude-sonnet-4-20250514",
+            response = await litellm.acompletion(
+                model=os.getenv("AI_MODEL", "claude-3-5-sonnet-20240620"),
+                api_key=os.getenv("AI_API_KEY"),
                 max_tokens=1500,
-                tools=[FIX_TOOL],
-                tool_choice={"type": "tool", "name": "propose_fix"},
+                tools=[{"type": "function", "function": FIX_TOOL}],
+                tool_choice={"type": "function", "function": {"name": "propose_fix"}},
                 messages=[{"role": "user", "content": _build_prompt(violation, strict_mode=strict_mode)}]
             )
 
-            # Extract the tool call result — guaranteed by tool_choice: force
-            tool_input = next(
-                (block.input for block in response.content if block.type == "tool_use"),
-                None
-            )
+            # Extract the tool call result - litellm uses standard OpenAI schema
+            tool_calls = response.choices[0].message.tool_calls
+            tool_input = None
+            if tool_calls and len(tool_calls) > 0:
+                tool_input = json.loads(tool_calls[0].function.arguments)
 
             if not tool_input:
                 continue

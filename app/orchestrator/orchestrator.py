@@ -6,6 +6,7 @@ from app.scanners.secret_scanner import scan_secrets
 from app.scanners.pii_scanner import scan_pii
 from app.scanners.policy_engine import check_policy
 from app.scanners.sast_scanner import scan_sast
+from app.scanners.ai_compliance_scanner import scan_ai_policies
 from app.intelligence.fix_generator import generate_fixes
 from app.data.audit import write_audit_log
 
@@ -46,28 +47,22 @@ async def process_job(payload: dict):
         strict_mode_val = await r.get("config:strict_mode")
         strict_mode = strict_mode_val == "true"
 
-        # Run all 4 scanners simultaneously — this is the parallel execution core
+        # Run all 5 scanners simultaneously — this is the parallel execution core
         # asyncio.gather starts all coroutines at once and waits for all to complete
         tasks = [
             scan_licenses(project, mr),
             scan_secrets(diff_list, strict_mode=strict_mode),
             scan_pii(diff_list, strict_mode=strict_mode),
-            check_policy(mr, strict_mode=strict_mode)
+            check_policy(mr, strict_mode=strict_mode),
+            scan_ai_policies(diff_list, strict_mode=strict_mode)
         ]
-        scanner_names = ["license", "secrets", "pii", "policy"]
+        scanner_names = ["license", "secrets", "pii", "policy", "ai_policy"]
 
         if strict_mode:
             tasks.append(scan_sast(project, mr))
             scanner_names.append("sast")
 
         scan_results = await asyncio.gather(*tasks, return_exceptions=True)
-        scan_results = await asyncio.gather(
-            scan_licenses(project, mr),
-            scan_secrets(diff_list),
-            scan_pii(diff_list),
-            check_policy(mr),
-            return_exceptions=True   # don't let one scanner crash everything
-        )
 
         # Flatten results, skip any scanner that raised an exception
         violations = []
